@@ -91,6 +91,7 @@ main.fx .glass>input{margin:0 0 10px}
 main.fx #cTbl,main.fx #fTbl{flex:1;min-height:0;display:flex;flex-direction:column}
 main.fx .tw{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:auto}
 main.fx .tw th{position:sticky;top:0;z-index:2}main.fx .tw th:first-child{z-index:3;background:#e0e9f9}
+.seg{display:flex;background:rgba(0,0,0,.07);border-radius:12px;padding:3px}.seg button{border:0;background:none;padding:6px 12px;border-radius:10px;font:inherit;font-size:12px;cursor:pointer;color:#334155}.seg button.on{background:#0b6fb8;color:#fff}
 @media(max-width:760px){.g2{grid-template-columns:1fr}.bub{filter:none;opacity:.25}.glass,header,.tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.92)}}
 @media print{@page{size:A4;margin:0}html,body{height:auto!important;overflow:visible!important;background:#fff}
 body.print-preview>*:not(#pv){display:none!important}.pvbar{display:none}#pv{position:static;overflow:visible;background:#fff}.pvbody{padding:0}.inv{zoom:1!important}}
@@ -161,7 +162,7 @@ const inDate=iso=>{const[y,m,d]=isoJ(iso);return fa(y+'/'+pad(m)+'/'+pad(d))};
 function parseJ(s){const p=en(s).split('/').map(Number);if(p.length!==3||p.some(isNaN))return null;const[y,m,d]=p;if(y<1200||y>1600||m<1||m>12||d<1||d>31)return null;const g=j2g(y,m,d),b=g2j(g[0],g[1],g[2]);if(b[0]!==y||b[1]!==m||b[2]!==d)return null;return g[0]+'-'+pad(g[1])+'-'+pad(g[2])}
 
 /* ===== داده ===== */
-const DEF=()=>({customers:[],services:[],income:[],invoices:[],settings:{password:'123456',prefix:'BH-',next:1,card:'',owner:'',address:'قم پردیسان بلوار امام صادق، خیابان اندیشه.'}});
+const DEF=()=>({customers:[],services:[],income:[],expenses:[],invoices:[],settings:{password:'123456',prefix:'BH-',next:1,card:'',owner:'',address:'قم پردیسان بلوار امام صادق، خیابان اندیشه.'}});
 let db=DEF();
 try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&r.customers){db=Object.assign(DEF(),r);db.settings=Object.assign(DEF().settings,r.settings)}}catch(e){}
 const save=()=>{db._v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('خطا در ذخیره‌سازی','err')}
@@ -228,15 +229,15 @@ window.addEventListener('hashchange',route);
 
 /* ===== تب‌ها ===== */
 const T=[['dash','داشبورد'],['cust','مشتریان'],['svc','خدمات'],['fin','مالی'],['inv','فاکتور'],['set','لینک و تنظیمات']];
-let cur='dash',custQ='',finQ='',editInv=null;
+let cur='dash',custQ='',finQ='',finView='inc',editInv=null;
 function render(){if(cur!='inv')editInv=null;$('#main').className=['cust','svc','fin'].includes(cur)?'fx':'';$('#tabs').innerHTML=T.map(t=>`<button class="${t[0]==cur?'on':''}" onclick="cur='${t[0]}';render()">${t[1]}</button>`).join('');
 $('#main').innerHTML=({dash:vDash,cust:vCust,svc:vSvc,fin:vFin,inv:vInv,set:vSet})[cur]();
 if(cur=='inv')initInv();$('#main').scrollTop=0;refreshDL()}
 const tbl=(h,r,em)=>r.length?`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.join('')}</tbody></table></div>`:`<div class="empty">${em||'موردی ثبت نشده است'}</div>`;
 
 /* --- داشبورد --- */
-function vDash(){const p=sv().filter(s=>!s.done),d=db.services.length-p.length,inc=db.income.reduce((a,b)=>a+b.amount,0);
-return`<div class="stats"><div class="st"><small>تعداد مشتریان</small><b>${fa(db.customers.length)}</b></div><div class="st"><small>خدمات در انتظار</small><b>${fa(p.length)}</b></div><div class="st"><small>خدمات انجام‌شده</small><b>${fa(d)}</b></div><div class="st"><small>مجموع درآمد (تومان)</small><b>${money(inc)}</b></div></div>
+function vDash(){const p=sv().filter(s=>!s.done),d=db.services.length-p.length,inc=sumInc()-sumExp();
+return`<div class="stats"><div class="st"><small>تعداد مشتریان</small><b>${fa(db.customers.length)}</b></div><div class="st"><small>خدمات در انتظار</small><b>${fa(p.length)}</b></div><div class="st"><small>خدمات انجام‌شده</small><b>${fa(d)}</b></div><div class="st"><small>درآمد خالص پس از هزینه‌ها (تومان)</small><b>${money(inc)}</b></div></div>
 <div class="glass"><h2>نوبت‌های در انتظار</h2>${tbl(['اولویت','مشتری','خدمت','تاریخ'],p.map((s,i)=>{const c=cu(s.custId)||{};return`<tr><td>${fa(i+1)}</td><td><a class="lk" onclick="editCust('${s.custId}')">${esc(c.name)}</a></td><td>${esc(s.service)}</td><td>${showDate(s.date)}</td></tr>`}),'نوبت در انتظاری وجود ندارد')}</div>`}
 
 /* --- مشتریان --- */
@@ -260,10 +261,21 @@ if(!k){k={id:uid(),createdAt:Date.now(),name:o.name,phone:o.phone,address:o.addr
 const r=s||{id:uid(),createdAt:Date.now(),source:'manual',done:false};Object.assign(r,{custId:k.id,service:o.service,date:o.date,desc:o.desc});if(!s)db.services.push(r);closeM();commit();toast('ذخیره شد')},true)}
 
 /* --- مالی --- */
+const sumInc=()=>db.income.reduce((a,b)=>a+b.amount,0),sumExp=()=>(db.expenses||[]).reduce((a,b)=>a+b.amount,0);
 const finList=()=>{const q=finQ.trim();return[...db.income].filter(x=>!q||((cu(x.custId)||{}).name||'').includes(q)).sort((a,b)=>b.date.localeCompare(a.date))};
-function finTbl(){return tbl(['تاریخ','شرح','مشتری','مبلغ (تومان)','منبع','عملیات'],finList().map(x=>`<tr><td>${showDate(x.date)}</td><td>${esc(x.desc)}</td><td>${esc((cu(x.custId)||{}).name||'—')}</td><td>${money(x.amount)}</td><td>${x.source=='invoice'?'فاکتور':'دستی'}</td><td class="ac"><button class="d" onclick="delInc('${x.id}')">حذف</button></td></tr>`),'درآمدی یافت نشد')}
-function finTot(){const t=db.income.reduce((a,b)=>a+b.amount,0);return'مجموع درآمد: '+money(t)+' تومان'+(finQ.trim()?' — مجموع نتایج جستجو: '+money(finList().reduce((a,b)=>a+b.amount,0))+' تومان':'')}
-function vFin(){return`<div class="glass"><div class="bar"><h2>درآمدها</h2><button class="btn" onclick="addInc()">+ ثبت درآمد</button></div><input id="fq" placeholder="جستجو با نام مشتری" value="${esc(finQ)}" oninput="finQ=this.value;$('#fTbl').innerHTML=finTbl();$('#fTot').textContent=finTot()"><div id="fTbl">${finTbl()}</div><div class="tot" id="fTot">${finTot()}</div></div>`}
+const expList=()=>{const q=finQ.trim();return[...(db.expenses||[])].filter(x=>!q||x.product.includes(q)).sort((a,b)=>b.date.localeCompare(a.date))};
+function finTbl(){if(finView=='exp')return tbl(['تاریخ','محصول','قیمت (تومان)','عملیات'],expList().map(x=>`<tr><td>${showDate(x.date)}</td><td>${esc(x.product)}</td><td>${money(x.amount)}</td><td class="ac"><button onclick="addExp('${x.id}')">ویرایش</button><button class="d" onclick="delExp('${x.id}')">حذف</button></td></tr>`),'هزینه‌ای یافت نشد');
+return tbl(['تاریخ','شرح','مشتری','مبلغ (تومان)','منبع','عملیات'],finList().map(x=>`<tr><td>${showDate(x.date)}</td><td>${esc(x.desc)}</td><td>${esc((cu(x.custId)||{}).name||'—')}</td><td>${money(x.amount)}</td><td>${x.source=='invoice'?'فاکتور':'دستی'}</td><td class="ac"><button class="d" onclick="delInc('${x.id}')">حذف</button></td></tr>`),'درآمدی یافت نشد')}
+function finTot(){const i=sumInc(),e=sumExp(),q=finQ.trim(),l=finView=='exp'?expList():finList();
+return'درآمد: '+money(i)+' — هزینه‌ها: '+money(e)+' — درآمد خالص: '+money(i-e)+' تومان'+(q?' | مجموع نتایج جستجو: '+money(l.reduce((a,b)=>a+b.amount,0))+' تومان':'')}
+function setFin(v){finView=v;finQ='';render()}
+function vFin(){const x=finView=='exp';return`<div class="glass"><div class="bar"><h2>مدیریت مالی</h2><div class="seg"><button class="${x?'':'on'}" onclick="setFin('inc')">درآمدها</button><button class="${x?'on':''}" onclick="setFin('exp')">هزینه‌ها</button></div>${x?'<button class="btn" onclick="addExp()">+ ثبت هزینه</button>':'<button class="btn" onclick="addInc()">+ ثبت درآمد</button>'}</div><input id="fq" placeholder="${x?'جستجو با نام محصول':'جستجو با نام مشتری'}" value="${esc(finQ)}" oninput="finQ=this.value;$('#fTbl').innerHTML=finTbl();$('#fTot').textContent=finTot()"><div id="fTbl">${finTbl()}</div><div class="tot" id="fTot">${finTot()}</div></div>`}
+/* --- ثبت هزینه‌ها (خرید محصولات) --- */
+const EF=[{k:'product',l:'محصول',r:1},{k:'date',l:'تاریخ',t:'date',r:1},{k:'price',l:'قیمت (تومان)',t:'num',r:1}];
+function addExp(id){db.expenses=db.expenses||[];const e=id?db.expenses.find(x=>x.id===id):null;
+openM(e?'ویرایش هزینه':'ثبت هزینه',fh(EF,e?{product:e.product,date:inDate(e.date),price:fa(e.amount)}:{date:inDate(todayIso())}),()=>{const o=fr(EF);if(!o)return;if(o.price<=0){toast('قیمت باید بیشتر از صفر باشد','err');return}
+if(e)Object.assign(e,{product:o.product,date:o.date,amount:o.price});else db.expenses.push({id:uid(),product:o.product,date:o.date,amount:o.price});closeM();commit();toast('هزینه ثبت شد و از درآمد کسر شد')})}
+function delExp(id){if(!confirm('این هزینه حذف شود؟'))return;db.expenses=db.expenses.filter(x=>x.id!==id);commit()}
 function addInc(){openM('ثبت درآمد',fh(IF,{date:inDate(todayIso())}),()=>{const o=fr(IF);if(!o)return;if(o.amount<=0){toast('مبلغ باید بیشتر از صفر باشد','err');return}
 const c=o.name?db.customers.find(x=>x.name===o.name):null;db.income.push({id:uid(),date:o.date,desc:o.desc,amount:o.amount,custId:c?c.id:'',source:'manual'});closeM();commit();toast('ثبت شد')})}
 function delInc(id){if(!confirm('این درآمد حذف شود؟'))return;db.income=db.income.filter(r=>r.id!==id);commit()}
