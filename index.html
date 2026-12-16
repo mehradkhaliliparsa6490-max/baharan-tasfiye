@@ -24,6 +24,7 @@
 .inv .sum td{text-align:right;font-size:16px;padding:9px 8px}
 .inv .ft{display:flex;justify-content:space-between;margin-top:30px;font-weight:700;font-size:19px;line-height:2}
 .inv .nt{font-size:15px;font-weight:700;margin-top:8px}
+.inv .stamp{position:absolute;left:3cm;bottom:3cm;width:3cm;height:3cm;object-fit:contain;z-index:5;mix-blend-mode:multiply}
 </style>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -287,11 +288,11 @@ const st=db.settings,card=fa(String(st.card||'').replace(/(\d{4})(?=\d)/g,'$1 ')
 return`<div class="inv"><svg class="wv wt" viewBox="0 0 800 150" preserveAspectRatio="none"><path d="M0 0H800V70C620 40 500 130 300 105S80 85 0 125Z" fill="#0b6fb8"/><path d="M0 0H800V35C600 15 480 95 300 82S60 62 0 102Z" fill="#4cc3ff" opacity=".85"/></svg>
 <svg class="wv wb" viewBox="0 0 800 150" preserveAspectRatio="none"><path d="M0 0H800V70C620 40 500 130 300 105S80 85 0 125Z" fill="#0b6fb8"/><path d="M0 0H800V35C600 15 480 95 300 82S60 62 0 102Z" fill="#4cc3ff" opacity=".85"/></svg>
 <div class="ct"><div class="in"><h3>فاکتور فروش</h3><div class="top"><h1>دفتر خدمات فنی بهاران تصفیه</h1><div class="mt">شماره فاکتور: ${esc(fa(o.no))}<br>تاریخ: ${o.date?inDate(o.date):''}</div></div>
-<div class="to">فاکتور ارائه شده به آقا/خانم ${esc(o.name)}</div>
+<div class="to">فاکتور ارائه شده به: ${esc(o.name)}</div>
 <table><colgroup><col style="width:8%"><col style="width:40%"><col style="width:10%"><col style="width:21%"><col style="width:21%"></colgroup><thead><tr><th>ردیف</th><th>شرح کالا</th><th>تعداد</th><th>واحد (قیمت)</th><th>مبلغ</th></tr></thead><tbody>${rows.join('')}</tbody></table>
 <table class="sum" style="margin-top:4px"><tr><td>اجرت نصب و خدمات: ${money(o.labor)} تومان</td></tr>${o.disc?`<tr><td>تخفیف: ${money(o.disc)} تومان</td></tr>`:''}${o.taxp?`<tr><td>مالیات (${fa(o.taxp)}٪): ${money(o.tax)} تومان</td></tr>`:''}<tr><td><b>جمع مبلغ کل: ${money(o.total)} تومان</b></td></tr></table>
 ${o.notes?`<div class="nt">توضیحات: ${esc(o.notes)}</div>`:''}
-<div class="ft"><div>آدرس: ${esc(st.address)}<br>شماره کارت: <bdi dir="ltr">${card}</bdi>${st.owner?' — به نام '+esc(st.owner):''}</div><div>امضا مدیر:</div></div></div></div></div>`}
+<div class="ft"><div>آدرس: ${esc(st.address)}<br>شماره کارت: <bdi dir="ltr">${card}</bdi>${st.owner?' — به نام '+esc(st.owner):''}</div><div>امضا مدیر:</div></div></div></div>${o.stamped&&st.stamp?`<img class="stamp" src="${st.stamp}" alt="مهر">`:''}</div>`}
 /* جا دادن هوشمند محتوا در یک صفحه A4: در صورت زیاد بودن اقلام، محتوا کوچک می‌شود */
 function fitInv(r){if(!r)return;const c=r.querySelector('.ct'),i=r.querySelector('.in');if(!c||!i)return;
 i.style.transform='';i.style.width='';let s=1;
@@ -308,16 +309,18 @@ function vInv(){return`<div class="g2"><div class="glass" id="iform"><h2>${editI
 <label>تخفیف (تومان)<input id="iDis" class="num-input" inputmode="numeric" value="۰"></label>
 <label>مالیات (درصد)<input id="iTax" class="num-input" inputmode="numeric" value="۰"></label>
 <label>توضیحات<textarea id="iNote"></textarea></label>
+<label class="chk"><input type="checkbox" id="iStamp"> مهر فاکتور</label>
 <button class="btn" onclick="saveInv()">${editInv?'ذخیره تغییرات':'ذخیره فاکتور'}</button>${editInv?'<button class="btn d" onclick="editInv=null;render()">لغو ویرایش</button>':''}<button class="btn g" onclick="printCur()">چاپ</button></div>
 <div class="glass pre"><h2>پیش‌نمایش</h2><div id="iPrev"></div></div></div>
-<div class="glass"><h2>فاکتورهای ذخیره‌شده</h2>${tbl(['شماره','مشتری','تاریخ','مبلغ','عملیات'],[...db.invoices].reverse().map(v=>`<tr><td>${fa(v.no)}</td><td>${esc((cu(v.custId)||{}).name||'—')}</td><td>${showDate(v.date)}</td><td>${money(v.total)}</td><td class="ac"><button onclick="printSaved('${v.id}')">چاپ</button><button class="g" onclick="editSaved('${v.id}')">ویرایش</button><button class="d" onclick="delInv('${v.id}')">حذف</button></td></tr>`))}</div>`}
+<div class="glass"><h2>فاکتورهای ذخیره‌شده</h2>${tbl(['شماره','مشتری','تاریخ','مبلغ','عملیات'],[...db.invoices].reverse().map(v=>`<tr><td>${fa(v.no)}</td><td>${esc((cu(v.custId)||{}).name||'—')}</td><td>${showDate(v.date)}</td><td>${money(v.total)}</td><td class="ac"><button onclick="printSaved('${v.id}')">چاپ</button><button class="g" onclick="editSaved('${v.id}')">ویرایش</button><button class="g" onclick="togStamp('${v.id}')">${v.stamped?'برداشتن مهر':'مهر'}</button><button class="d" onclick="delInv('${v.id}')">حذف</button></td></tr>`))}</div>`}
 function delInv(id){const v=db.invoices.find(x=>x.id===id);if(!v||!confirm('فاکتور '+v.no+' حذف شود؟ درآمد ثبت‌شده آن هم از جدول مالی حذف می‌شود.'))return;
 db.invoices=db.invoices.filter(x=>x.id!==id);db.income=db.income.filter(x=>x.invId!==id);
 const sv=db.services.find(x=>x.id===v.serviceId);if(sv&&!db.invoices.some(x=>x.serviceId===sv.id))sv.done=false;
 if(editInv===id)editInv=null;commit();toast('فاکتور و درآمد مربوطه حذف شد')}
+function togStamp(id){const v=db.invoices.find(x=>x.id===id);if(!v)return;if(!v.stamped&&!db.settings.stamp){toast('ابتدا تصویر مهر را در تنظیمات بارگذاری کنید','err');return}v.stamped=!v.stamped;commit();toast(v.stamped?'فاکتور مهر شد':'مهر برداشته شد')}
 function editSaved(id){editInv=id;cur='inv';render()}
 function initInv(){fillCust();const v=editInv&&db.invoices.find(x=>x.id===editInv);
-if(v){$('#iMode').value='c';fillCust();$('#iCust').value=v.custId;$('#iDate').value=inDate(v.date);v.items.forEach(i=>addRow(i));if(!v.items.length)addRow();$('#iLab').value=fa(v.labor);$('#iDis').value=fa(v.disc);$('#iTax').value=fa(v.taxp);$('#iNote').value=v.notes||''}else addRow();prev()}
+if(v){$('#iMode').value='c';fillCust();$('#iCust').value=v.custId;$('#iDate').value=inDate(v.date);v.items.forEach(i=>addRow(i));if(!v.items.length)addRow();$('#iLab').value=fa(v.labor);$('#iDis').value=fa(v.disc);$('#iTax').value=fa(v.taxp);$('#iNote').value=v.notes||'';$('#iStamp').checked=!!v.stamped}else addRow();prev()}
 function fillCust(){const m=$('#iMode').value;$('#iCust').innerHTML='<option value="">— انتخاب کنید —</option>'+(m=='s'?db.services.filter(s=>!s.done).map(s=>`<option value="${s.id}">${esc((cu(s.custId)||{}).name)} — ${esc(s.service)}</option>`):db.customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`)).join('');prev()}
 function addRow(it){const d=document.createElement('div');d.className='irow';d.innerHTML='<input placeholder="شرح"><input class="num-input" inputmode="numeric" value="۱"><input class="num-input" inputmode="numeric" placeholder="قیمت"><button onclick="this.parentNode.remove();prev()">✕</button>';if(it){const n=d.querySelectorAll('input');n[0].value=it.d;n[1].value=fa(it.q);n[2].value=fa(it.p)}$('#iItems').appendChild(d)}
 const num=id=>+en($(id).value).replace(/[^\d.]/g,'')||0;
@@ -325,15 +328,16 @@ function collect(){const m=$('#iMode').value,v=$('#iCust').value,svc=m=='s'?db.s
 const items=[...document.querySelectorAll('#iItems .irow')].map(r=>{const i=r.querySelectorAll('input');return{d:i[0].value.trim(),q:+en(i[1].value).replace(/[^\d.]/g,'')||0,p:+en(i[2].value).replace(/[^\d.]/g,'')||0}}).filter(i=>i.d||i.p);
 const labor=num('#iLab'),disc=num('#iDis'),taxp=num('#iTax'),r=calc(items,labor,disc,taxp);
 const ev=editInv&&db.invoices.find(x=>x.id===editInv);
-return{no:ev?ev.no:db.settings.prefix+db.settings.next,date:parseJ($('#iDate').value)||'',name:c?c.name:'',custId:c?c.id:'',serviceId:svc?svc.id:(ev?ev.serviceId:''),items,labor,disc,taxp,notes:$('#iNote').value.trim(),...r}}
+return{no:ev?ev.no:db.settings.prefix+db.settings.next,date:parseJ($('#iDate').value)||'',name:c?c.name:'',custId:c?c.id:'',serviceId:svc?svc.id:(ev?ev.serviceId:''),items,labor,disc,taxp,notes:$('#iNote').value.trim(),stamped:$('#iStamp').checked,...r}}
 function prev(){const e=$('#iPrev');if(!e||cur!=='inv')return;e.innerHTML=invHTML(collect());const w=e.clientWidth;e.firstChild.style.zoom=Math.min(1,(w||794)/794);fitInv(e.firstChild)}
 function saveInv(){const o=collect();if(!o.custId){toast('مشتری را انتخاب کنید','err');return}if(!o.date){toast('تاریخ شمسی معتبر نیست','err');return}
 if(!o.items.length&&!o.labor){toast('حداقل یک قلم یا اجرت وارد کنید','err');return}
+if(o.stamped&&!db.settings.stamp){toast('ابتدا تصویر مهر را در تنظیمات بارگذاری کنید','err');return}
 const ev=editInv&&db.invoices.find(x=>x.id===editInv);
 if(ev){Object.assign(ev,o);let r=db.income.find(x=>x.invId===ev.id);if(!r){r={id:uid(),source:'invoice',invId:ev.id};db.income.push(r)}Object.assign(r,{date:o.date,desc:'فاکتور '+o.no,amount:o.total,custId:o.custId});editInv=null;commit();toast('فاکتور ویرایش و جدول مالی به‌روز شد');return}
 const v={id:uid(),createdAt:Date.now(),...o};db.invoices.push(v);db.income.push({id:uid(),date:o.date,desc:'فاکتور '+o.no,amount:o.total,custId:o.custId,source:'invoice',invId:v.id});
 const s=db.services.find(x=>x.id===o.serviceId);if(s)s.done=true;db.settings.next++;commit();toast('فاکتور ذخیره و درآمد ثبت شد')}
-function printCur(){const o=collect();if(!o.custId){toast('ابتدا مشتری را انتخاب کنید','err');return}showPV(invHTML(o))}
+function printCur(){const o=collect();if(!o.custId){toast('ابتدا مشتری را انتخاب کنید','err');return}if(o.stamped&&!db.settings.stamp){toast('ابتدا تصویر مهر را در تنظیمات بارگذاری کنید','err');return}showPV(invHTML(o))}
 function printSaved(id){showPV(invHTML(db.invoices.find(v=>v.id===id)))}
 function showPV(h){$('#pvb').innerHTML=h;$('#pvb').firstChild.style.zoom=Math.min(1,innerWidth/800);document.body.classList.add('print-preview');fitInv($('#pvb').firstChild)}
 window.addEventListener('beforeprint',()=>{const e=$('#pvb .inv');if(e){e.style.zoom=1;fitInv(e)}});
@@ -346,8 +350,12 @@ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{typ
 function vSet(){const s=db.settings,l=location.origin==='null'||location.protocol==='file:'?location.href.split('#')[0]+'#request':location.origin+location.pathname+'#request';
 return`<div class="glass"><h2>لینک درخواست مشتریان</h2><input readonly id="lnk" value="${esc(l)}" dir="ltr" onclick="this.select()"><br><br><button class="btn" onclick="cpLink()">کپی لینک</button><button class="btn g" onclick="pull()">دریافت درخواست‌ها از سرور</button></div>
 <div class="glass"><h2>تنظیمات فاکتور</h2><label>پیشوند شماره<input id="s_prefix" value="${esc(s.prefix)}" dir="ltr"></label><label>شماره بعدی<input id="s_next" class="num-input" inputmode="numeric" value="${fa(s.next)}"></label><label>شماره کارت (۱۶ رقم)<input id="s_card" class="num-input" inputmode="numeric" maxlength="16" value="${fa(s.card)}"></label><label>صاحب کارت<input id="s_owner" value="${esc(s.owner)}"></label><label>آدرس<textarea id="s_addr">${esc(s.address)}</textarea></label><button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
+<div class="glass"><h2>مهر فاکتور</h2>${s.stamp?`<img src="${s.stamp}" alt="مهر" style="width:90px;height:90px;object-fit:contain;border:1px dashed #94a3b8;border-radius:10px;display:block;margin-bottom:10px">`:'<div class="empty">تصویری بارگذاری نشده است</div>'}<label>انتخاب تصویر مهر<input type="file" accept="image/*" onchange="stampUp(this)"></label>${s.stamp?'<button class="btn d" onclick="stampDel()">حذف مهر</button>':''}</div>
 <div class="glass"><h2>امنیت و دسترسی</h2><label>رمز عبور جدید<input type="password" id="s_pass"></label><button class="btn" onclick="chPass()">تغییر رمز عبور</button></div>
 <div class="glass"><h2>پشتیبان‌گیری و ریست</h2><button class="btn" onclick="bk()">دانلود پشتیبان JSON</button><label style="margin-top:12px">بازیابی از فایل<input type="file" accept=".json" onchange="rs(this)"></label><br><button class="btn d" onclick="resetAll()">ریست کل سایت</button></div>`}
+function stampUp(inp){const f=inp.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast('فایل تصویر انتخاب کنید','err');return}
+const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);db.settings.stamp=c.toDataURL('image/png');commit();toast('تصویر مهر ذخیره شد')};im.onerror=()=>toast('تصویر معتبر نیست','err');im.src=rd.result};rd.readAsDataURL(f)}
+function stampDel(){if(!confirm('تصویر مهر حذف شود؟'))return;delete db.settings.stamp;commit()}
 async function resetAll(){if(!confirm('تمام اطلاعات (مشتریان، خدمات، مالی، فاکتورها و تنظیمات) از مرورگر و سرور حذف می‌شود. ادامه می‌دهید؟'))return;if(!confirm('این کار قابل بازگشت نیست. ابتدا یک فایل پشتیبان دانلود می‌شود. حذف نهایی انجام شود؟'))return;
 bk();try{if(supabaseClient){const{error}=await supabaseClient.from('baharan_data').upsert({id:'main',data:DEF(),updated_at:new Date().toISOString()});if(error)throw error;await supabaseClient.from('baharan_requests').delete().neq('id','00000000-0000-0000-0000-000000000000')}}catch(e){Debug.add('error','ریست سرور ناموفق: '+e.message);toast('ریست روی سرور انجام نشد','err');return}
 setTimeout(()=>{try{localStorage.removeItem(KEY);sessionStorage.clear()}catch(e){}location.reload()},800)}
